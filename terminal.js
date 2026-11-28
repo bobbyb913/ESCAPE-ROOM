@@ -14,12 +14,14 @@
   const fullscreenToggleButton = document.getElementById('fullscreen-toggle');
   const lightsToggleButton = document.getElementById('lights-toggle');
   const bleConnectButton = document.getElementById('ble-connect');
+  const towerBleConnectButton = document.getElementById('tower-ble-connect');
   const skipToTimeoutButton = document.getElementById('skip-to-timeout');
   const simulateWinButton = document.getElementById('simulate-win');
   const fullResetButton = document.getElementById('full-reset');
   const quitDebugMenuButton = document.getElementById('quit-debug-menu');
   const bleStatus = document.getElementById('ble-status');
-  const lightStates = new Set(['idle', 'flashing_red', 'solid_red', 'celebration']);
+  const towerBleStatus = document.getElementById('tower-ble-status');
+  const lightStates = new Set(['idle', 'flashing_red', 'green_flash', 'solid_red', 'celebration']);
   const historyKey = 'atlasHintHistory';
   const winHistoryKey = 'atlasWinHistory';
   const lightsEnabledKey = 'atlasLightsEnabled';
@@ -33,7 +35,11 @@
   let lightDevice = null;
   let lightWriteQueue = Promise.resolve();
   let lightConfig = null;
+  let towerConfig = null;
   let lightsEnabled = false;
+  let towerDevice = null;
+  let towerSolvedCharacteristic = null;
+  let greenFlashTimeout = null;
   let soundEffects = null;
   let gameMasterPassword = null;
   let debugMenuOpen = false;
@@ -108,6 +114,10 @@
 
   function setBleStatus(message) {
     bleStatus.textContent = `Lights: ${message}`;
+  }
+
+  function setTowerBleStatus(message) {
+    towerBleStatus.textContent = `Server tower: ${message}`;
   }
 
   function formatClockTime(seconds) {
@@ -275,6 +285,33 @@
     setBleStatus(lightsEnabled ? 'disconnected' : 'disabled');
   }
 
+  function handleTowerDisconnect() {
+    towerSolvedCharacteristic = null;
+    towerDevice = null;
+    towerBleConnectButton.textContent = 'CONNECT SERVER TOWER';
+    setTowerBleStatus('disconnected');
+  }
+
+  function triggerServerTowerSolved() {
+    if (greenFlashTimeout !== null) {
+      window.clearTimeout(greenFlashTimeout);
+    }
+    setLightState('green_flash');
+    greenFlashTimeout = window.setTimeout(() => {
+      greenFlashTimeout = null;
+      setLightState('idle');
+    }, 5000);
+  }
+
+  function handleTowerNotification(event) {
+    const message = new TextDecoder().decode(event.target.value).trim();
+    if (message === 'solved') {
+      triggerServerTowerSolved();
+    } else if (message !== 'unsolved') {
+      console.warn(`Ignored unknown server tower event "${message}".`);
+    }
+  }
+
   function handleWinNotification(event) {
     const message = new TextDecoder().decode(event.target.value).trim();
     if (message === 'win') {
@@ -311,6 +348,20 @@
     .catch((error) => {
       console.error(error);
       setBleStatus('not configured');
+    });
+
+  const towerConfigPromise = configPromise
+    .then((config) => {
+      const tower = config.serverTower;
+      if (!tower || typeof tower.serviceUuid !== 'string' || !tower.serviceUuid.trim() ||
+          typeof tower.solvedCharacteristicUuid !== 'string' || !tower.solvedCharacteristicUuid.trim()) {
+        throw new Error('Server tower configuration has an invalid format.');
+      }
+      towerConfig = tower;
+    })
+    .catch((error) => {
+      console.error(error);
+      setTowerBleStatus('not configured');
     });
 
   function setLightsEnabled(enabled) {
@@ -394,6 +445,61 @@
       }
     } finally {
       bleConnectButton.disabled = false;
+    }
+  });
+
+  towerBleConnectButton.addEventListener('click', async () => {
+    await towerConfigPromise;
+    if (!towerConfig) return;
+
+    if (towerDevice?.gatt?.connected) {
+      towerDevice.gatt.disconnect();
+      handleTowerDisconnect();
+      return;
+    }
+
+    if (!navigator.bluetooth) {
+      setTowerBleStatus('Web Bluetooth unavailable; use Chrome or Edge on localhost/HTTPS');
+      return;
+    }
+
+    towerBleConnectButton.disabled = true;
+    setTowerBleStatus('connecting');
+    let device = null;
+    try {
+      device = await navigator.bluetooth.requestDevice({
+        filters: [{ services: [towerConfig.serviceUuid] }],
+        optionalServices: [towerConfig.serviceUuid]
+      });
+
+      const server = await device.gatt.connect();
+      const service = await server.getPrimaryService(towerConfig.serviceUuid);
+      const characteristic = await service.getCharacteristic(towerConfig.solvedCharacteristicUuid);
+      await characteristic.startNotifications();
+      characteristic.addEventListener('characteristicvaluechanged', handleTowerNotification);
+      device.addEventListener('gattserverdisconnected', handleTowerDisconnect);
+      towerDevice = device;
+      towerSolvedCharacteristic = characteristic;
+      towerBleConnectButton.textContent = 'DISCONNECT SERVER TOWER';
+      setTowerBleStatus('connected');
+      const currentValue = new TextDecoder().decode(await characteristic.readValue()).trim();
+      if (currentValue === 'solved') triggerServerTowerSolved();
+    } catch (error) {
+      if (device) {
+        device.removeEventListener('gattserverdisconnected', handleTowerDisconnect);
+        if (device.gatt?.connected) device.gatt.disconnect();
+      }
+      towerSolvedCharacteristic = null;
+      towerDevice = null;
+      towerBleConnectButton.textContent = 'CONNECT SERVER TOWER';
+      if (error.name === 'NotFoundError') {
+        setTowerBleStatus('connection cancelled or no server tower found');
+      } else {
+        console.error('Could not connect to Server-Tower:', error);
+        setTowerBleStatus('connection failed');
+      }
+    } finally {
+      towerBleConnectButton.disabled = false;
     }
   });
 
@@ -635,6 +741,10 @@
   window.atlasWinGame = enterWinState;
 
   async function resetGame() {
+    if (greenFlashTimeout !== null) {
+      window.clearTimeout(greenFlashTimeout);
+      greenFlashTimeout = null;
+    }
     debugMenuOpen = false;
     lostState = false;
     wonState = false;

@@ -53,11 +53,19 @@
             <span id="ble-status" role="status" aria-live="polite">Lights: disabled</span>
           </div>
         </div>
+        <div class="admin-control-row" aria-label="Server tower connection controls">
+          <span class="admin-row-label">SERVER TOWER</span>
+          <div class="admin-row-buttons">
+            <button id="tower-ble-connect" type="button">CONNECT SERVER TOWER</button>
+            <span id="tower-ble-status" role="status" aria-live="polite">Server tower: disconnected</span>
+          </div>
+        </div>
         <div class="admin-control-row" aria-label="Light state tests">
           <span class="admin-row-label">TEST LIGHT STATES</span>
           <div class="admin-row-buttons">
             <button type="button" data-light-state="idle">IDLE</button>
             <button type="button" data-light-state="flashing_red">FLASHING RED</button>
+            <button type="button" data-light-state="green_flash">GREEN FLASH</button>
             <button type="button" data-light-state="solid_red">SOLID RED</button>
             <button type="button" data-light-state="celebration">CELEBRATION</button>
           </div>

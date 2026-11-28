@@ -11,6 +11,10 @@
     "characteristicUuid": "da7b53c1-5b63-4d58-ae7e-8904b215e68c",
     "winCharacteristicUuid": "c7858c1a-6c8b-4a43-9a9d-b9a420e94801"
   },
+  "serverTower": {
+    "serviceUuid": "b7b39154-060d-4c7a-bcd8-4a2d0b782155",
+    "solvedCharacteristicUuid": "3e8110d0-5209-4c3a-ae59-74552217d92c"
+  },
   "soundEffects": {
     "events": {
       "incorrectPassword": "",
@@ -81,9 +85,9 @@
         {
           "name": "maze",
           "hints": [
-            "Look for the birds.",
-            "The birds encode the combination.",
-            "The birds use binary to encode the combination."
+            "There was only one Destiny's Child album released in 1999, called \"The Writing's On the Wall\"",
+            "Try starting in the Downloads folder, and don't forget to README.",
+            "Check the track list, not all titles in the maze are from this album."
           ]
         }
       ]

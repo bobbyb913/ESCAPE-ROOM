@@ -12,6 +12,8 @@ static constexpr uint8_t kWinButtonPin = 27;
 static constexpr uint32_t kButtonDebounceMs = 40;
 static constexpr uint32_t kRedPulseFrameIntervalMs = 20;
 static constexpr uint32_t kRedPulsePeriodMs = 2000;
+static constexpr uint32_t kGreenPulseFrameIntervalMs = 20;
+static constexpr uint32_t kGreenPulsePeriodMs = 3000;
 static constexpr uint32_t kCelebrationFrameIntervalMs = 20;
 
 CRGB leds[kLedCount];
@@ -19,6 +21,7 @@ CRGB leds[kLedCount];
 enum class LightState : uint8_t {
   Idle,
   FlashingRed,
+  GreenFlash,
   SolidRed,
   Celebration
 };
@@ -40,6 +43,10 @@ bool parseLightState(const std::string& value, LightState& state) {
   }
   if (value == "flashing_red") {
     state = LightState::FlashingRed;
+    return true;
+  }
+  if (value == "green_flash") {
+    state = LightState::GreenFlash;
     return true;
   }
   if (value == "solid_red") {
@@ -81,6 +88,9 @@ void applyLightState(LightState state) {
     case LightState::FlashingRed:
       fill_solid(leds, kLedCount, CRGB::Red);
       break;
+    case LightState::GreenFlash:
+      fill_solid(leds, kLedCount, CRGB::Green);
+      break;
     case LightState::SolidRed:
       fill_solid(leds, kLedCount, CRGB::Red);
       break;
@@ -100,6 +110,9 @@ void applyLightState(LightState state) {
     case LightState::FlashingRed:
       Serial.println("flashing_red");
       break;
+    case LightState::GreenFlash:
+      Serial.println("green_flash");
+      break;
     case LightState::SolidRed:
       Serial.println("solid_red");
       break;
@@ -118,6 +131,15 @@ void updateLightPattern() {
     );
     const uint8_t redLevel = sin8(phase);
     fill_solid(leds, kLedCount, CRGB(redLevel, 0, 0));
+    FastLED.show();
+    lastPatternUpdateMs = now;
+  } else if (activeState == LightState::GreenFlash &&
+             now - lastPatternUpdateMs >= kGreenPulseFrameIntervalMs) {
+    const uint8_t phase = static_cast<uint8_t>(
+      (now % kGreenPulsePeriodMs) * 256UL / kGreenPulsePeriodMs
+    );
+    const uint8_t greenLevel = static_cast<uint8_t>(sin8(phase) * 110UL / 255UL);
+    fill_solid(leds, kLedCount, CRGB(0, greenLevel, 0));
     FastLED.show();
     lastPatternUpdateMs = now;
   } else if (activeState == LightState::Celebration &&

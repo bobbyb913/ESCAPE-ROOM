@@ -45,17 +45,21 @@ Store additional short audio clips in `sound-effects\`.
 
 ## ESP32 light controller (BLE)
 
-The browser can connect directly to an ESP32 over Bluetooth Low Energy; no Wi-Fi network or router is needed. Enter the game master password to open the debug menu, enable lights, then click **CONNECT LIGHTS** and select `Atlas-Lights`. BLE support requires a Web Bluetooth-capable Chromium browser on `localhost` or HTTPS.
+The browser can connect directly to ESP32 devices over Bluetooth Low Energy; no Wi-Fi network or router is needed. BLE support requires a Web Bluetooth-capable Chromium browser on `localhost` or HTTPS.
 
 The `lights` section of `config.json` contains the BLE service and characteristic UUIDs and the optional default enabled setting. The default is disabled. The enabled/disabled setting can also be changed from the game master menu with `LIGHTS ON` and `LIGHTS OFF` and is remembered in this browser. The **CONNECT LIGHTS** picker is only shown in that menu while lights are enabled.
 
-The game master menu has test buttons for **IDLE**, **FLASHING RED**, **SOLID RED**, and **CELEBRATION**. Enable and connect the lights first; selecting a test state sends it to the ESP32.
+Enter the game master password to open the debug menu, enable lights, then click **CONNECT LIGHTS** and select `Atlas-Lights`. The game master menu has test buttons for **IDLE**, **FLASHING RED**, **GREEN FLASH**, **SOLID RED**, and **CELEBRATION**. Enable and connect the lights first; selecting a test state sends it to the ESP32.
 
 The browser sends `flashing_red` from the start menu and while Script 1 audio is playing, then `idle` when it ends. When a controller connects, it receives the current light state and subscribes to its win notifications. On timeout, connected lights are set to `solid_red`; on a win, they are set to `celebration`. If lights are disabled, no controller is connected, the user cancels the device picker, or Web Bluetooth is unavailable, the game continues without sending anything. The browser exposes `window.setAtlasLightState("solid_red")` for setting a state.
 
-The starter Arduino sketch is in `esp32-ble-lights\AtlasLights.ino`. Install **NimBLE-Arduino** and **FastLED** from the Arduino Library Manager, select an ESP32 board, and upload the sketch. It is set up for a 100-LED WS2812B strip in GRB order on data pin 13, with brightness 150. Idle is off, flashing red smoothly pulses the full strip using a sine wave, solid red holds the strip red, and celebration animates a rainbow pattern. If your strip uses a different chipset or color order, adjust the `FastLED.addLeds` template in the sketch. Use an appropriately rated external power supply for the LED strip and connect its ground to ESP32 ground.
+The starter Arduino sketch is in `AtlasLights\AtlasLights.ino`. Install **NimBLE-Arduino** and **FastLED** from the Arduino Library Manager, select an ESP32 board, and upload the sketch. It is set up for a 100-LED WS2812B strip in GRB order on data pin 13, with brightness 150. Idle is off, flashing red smoothly pulses the full strip using a sine wave, green flash gently pulses green, solid red holds the strip red, and celebration animates a rainbow pattern. If your strip uses a different chipset or color order, adjust the `FastLED.addLeds` template in the sketch. Use an appropriately rated external power supply for the LED strip and connect its ground to ESP32 ground.
 
 Wire a momentary pushbutton between GPIO 27 and GND. Pressing it sends a BLE `win` notification to the connected game. The game accepts this input only while Script 3 is active; then it enters the win state, stops the timer, displays Script 5, plays the configured win sound, and sets the lights to `celebration`. Notifications received during other phases are ignored. The button is debounced in the sketch.
+
+## Server tower puzzle (BLE)
+
+Upload `ServerTower\ServerTower.ino` to a second ESP32 after installing **NimBLE-Arduino**. It advertises as `Server-Tower` and exposes the solved state for the browser to read and subscribe to. In the game master menu, click **CONNECT SERVER TOWER** and select that device; the tower connection is independent of the lights connection. When the puzzle is solved, the browser sets connected Atlas lights to `green_flash` for five seconds and then returns them to `idle`. The state is also checked immediately on connection, so a solve that happened before connecting is still reported.
 
 ## Event sound effects
 
