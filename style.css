@@ -66,16 +66,25 @@ body.tv-off {
   font-size: clamp(1.25rem, 4vw, 2rem);
 }
 
-#fix-upload-progress-track {
+#fix-upload-progress {
+  display: block;
+  width: 100%;
   height: 28px;
+  margin: 0;
   padding: 3px;
   border: 1px solid currentColor;
+  appearance: none;
+  background: rgba(51, 255, 51, 0.1);
+  color: currentColor;
   box-shadow: 0 0 10px rgba(51, 255, 51, 0.4);
 }
 
-#fix-upload-progress-fill {
-  width: 0;
-  height: 100%;
+#fix-upload-progress::-webkit-progress-bar {
+  background: rgba(51, 255, 51, 0.1);
+}
+
+#fix-upload-progress::-webkit-progress-value,
+#fix-upload-progress::-moz-progress-bar {
   background: currentColor;
   box-shadow: 0 0 12px currentColor;
   transition: width 80ms linear;
@@ -277,6 +286,10 @@ main {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font: inherit;
+}
+
+.win-total-time {
+  font-size: 32px;
 }
 
 #terminal-output {

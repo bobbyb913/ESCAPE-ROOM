@@ -38,11 +38,8 @@
     <main>
       <section id="fix-upload-screen" aria-labelledby="fix-upload-title" hidden>
         <h1 id="fix-upload-title">UPLOADING fixY2K.exe</h1>
-        <div id="fix-upload-progress-track" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-          <div id="fix-upload-progress-fill"></div>
-        </div>
+        <progress id="fix-upload-progress" max="100" value="0" aria-label="Upload progress">0%</progress>
         <p id="fix-upload-percent">0%</p>
-        <p>PATCHING DATE SYSTEM...</p>
       </section>
       <pre id="script-display" aria-live="polite"></pre>
       <pre id="terminal-output" role="log" aria-live="polite"></pre>

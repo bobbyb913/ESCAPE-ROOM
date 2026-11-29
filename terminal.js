@@ -8,8 +8,7 @@
   const countdownDisplay = document.getElementById('countdown');
   const input = document.getElementById('terminal-input');
   const fixUploadScreen = document.getElementById('fix-upload-screen');
-  const fixUploadProgressFill = document.getElementById('fix-upload-progress-fill');
-  const fixUploadProgressTrack = document.getElementById('fix-upload-progress-track');
+  const fixUploadProgress = document.getElementById('fix-upload-progress');
   const fixUploadPercent = document.getElementById('fix-upload-percent');
   const scriptDisplay = document.getElementById('script-display');
   const output = document.getElementById('terminal-output');
@@ -762,8 +761,24 @@
     scriptDisplay.textContent = '';
     const characters = [];
     const cueEndPositions = [];
+    const characterTextNodes = [];
     for (const cue of cues) {
-      characters.push(...Array.from(cue.text));
+      let textNode;
+      if (cue.className) {
+        const styledText = document.createElement('span');
+        styledText.className = cue.className;
+        textNode = document.createTextNode('');
+        styledText.appendChild(textNode);
+        scriptDisplay.appendChild(styledText);
+      } else {
+        textNode = document.createTextNode('');
+        scriptDisplay.appendChild(textNode);
+      }
+
+      for (const character of Array.from(cue.text)) {
+        characters.push(character);
+        characterTextNodes.push(textNode);
+      }
       cueEndPositions.push(characters.length);
     }
 
@@ -779,7 +794,7 @@
       }
 
       if (position < availableCharacters) {
-        scriptDisplay.textContent += characters[position];
+        characterTextNodes[position].appendData(characters[position]);
         position += 1;
       }
       if (position >= characters.length && nextCue >= cues.length) stopScriptTyping();
@@ -820,8 +835,8 @@
   function showWinUploadScreen() {
     fixUploadScreen.hidden = false;
     gameConsole.classList.add('fix-uploading');
-    fixUploadProgressFill.style.width = '0%';
-    fixUploadProgressTrack.setAttribute('aria-valuenow', '0');
+    fixUploadProgress.value = 0;
+    fixUploadProgress.textContent = '0%';
     fixUploadPercent.textContent = '0%';
     const startedAt = performance.now();
 
@@ -831,8 +846,8 @@
         if (winUploadResolve !== resolve) return;
         const progress = Math.min((performance.now() - startedAt) / winUploadDurationMs, 1);
         const percent = Math.floor(progress * 100);
-        fixUploadProgressFill.style.width = `${percent}%`;
-        fixUploadProgressTrack.setAttribute('aria-valuenow', String(percent));
+        fixUploadProgress.value = percent;
+        fixUploadProgress.textContent = `${percent}%`;
         fixUploadPercent.textContent = `${percent}%`;
 
         if (progress === 1) {
@@ -1161,7 +1176,12 @@
       const cues = script.cues.map((cue) => ({ atMs: cue.atMs, text: cue.text }));
       if (number === 5 && winElapsedSeconds !== null) {
         const lastCue = cues[cues.length - 1];
-        lastCue.text = `${lastCue.text.trimEnd()}\n\nTOTAL TIME: ${formatDuration(winElapsedSeconds)}`;
+        lastCue.text = `${lastCue.text.trimEnd()}\n\n`;
+        cues.push({
+          atMs: lastCue.atMs,
+          text: `TOTAL TIME: ${formatDuration(winElapsedSeconds)}`,
+          className: 'win-total-time'
+        });
       }
       if (startAudio) playScriptAudio(number, `scripts/${script.audio}`);
       typeScriptCues(cues);

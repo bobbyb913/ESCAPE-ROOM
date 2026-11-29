@@ -52,7 +52,7 @@ Enter the game master password to open the debug menu, enable lights, then click
 
 The browser sends `flashing_red` from the start menu and while Script 1 audio is playing, then `idle` when it ends. When a controller connects, it receives the current light state and subscribes to its win notifications. On timeout, connected lights are set to `solid_red`; on a win, they are set to `celebration`. If lights are disabled, no controller is connected, the user cancels the device picker, or Web Bluetooth is unavailable, the game continues without sending anything. The browser exposes `window.setAtlasLightState("solid_red")` for setting a state.
 
-The starter Arduino sketch is in `AtlasLights\AtlasLights.ino`. Install **NimBLE-Arduino** and **FastLED** from the Arduino Library Manager, select an ESP32 board, and upload the sketch. It is set up for a 100-LED WS2812B strip in GRB order on data pin 13, with brightness 150. Idle is off, flashing red smoothly pulses the full strip using a sine wave, green flash gently pulses green, solid red holds the strip red, and celebration animates a rainbow pattern. If your strip uses a different chipset or color order, adjust the `FastLED.addLeds` template in the sketch. Use an appropriately rated external power supply for the LED strip and connect its ground to ESP32 ground.
+The starter Arduino sketch is in `AtlasLights\AtlasLights.ino`. Install **NimBLE-Arduino** and **FastLED** from the Arduino Library Manager, select an ESP32 board, and upload the sketch. It is set up for a 100-LED WS2812B strip in GRB order on data pin 13, with brightness 150. Idle is every other LED as white, flashing red smoothly pulses the full strip using a sine wave, green flash gently pulses green, solid red holds the strip red, and celebration animates a rainbow pattern. If your strip uses a different chipset or color order, adjust the `FastLED.addLeds` template in the sketch. Use an appropriately rated external power supply for the LED strip and connect its ground to ESP32 ground.
 
 Wire a momentary pushbutton between GPIO 27 and GND. Pressing it sends a BLE `win` notification to the connected game. The game accepts this input only while Script 3 is active; then it enters the win state, stops the timer, displays Script 5, plays the configured win sound, and sets the lights to `celebration`. Notifications received during other phases are ignored. The button is debounced in the sketch.
 
@@ -122,11 +122,4 @@ This is a local game-control feature, not secure authentication: the browser mus
 
 ## Run locally
 
-In PowerShell, run these two commands to start the local server from the project folder:
-
-```powershell
-Set-Location "$HOME\OneDrive\Documents\GitHub\ESCAPE-ROOM"
-py -m http.server 8000 --bind 127.0.0.1
-```
-
-Keep that PowerShell window open while you play. Open `http://127.0.0.1:8000` in Chrome or Firefox. To stop the server, return to PowerShell and press **Ctrl+C**. If the `py` command is not recognized, use `python -m http.server 8000 --bind 127.0.0.1` instead.
+Run initialize.bat 
