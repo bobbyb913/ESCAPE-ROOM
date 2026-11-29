@@ -22,9 +22,9 @@
         "script1": "mmm_yeah.wav",
         "script2": "may.wav"
       },
-      "timeExpired": "time_expired.wav",
+      "timeExpired": "new_years_loss.wav",
       "powerDown": "power_down.wav",
-      "win": "win.wav"
+      "win": ""
     }
   },
   "help": {
@@ -68,7 +68,7 @@
           "name": "server",
           "hints": [
             "Use logic to connect the sockets.",
-            "Use the logic puzzle on page # to connect the sockets.",
+            "Use the logic puzzle on page 6 to connect the sockets.",
             "E goes with 5."
           ]
         },

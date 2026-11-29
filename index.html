@@ -36,6 +36,14 @@
       <span>TYPE 'HELP' FOR A HINT</span>
     </header>
     <main>
+      <section id="fix-upload-screen" aria-labelledby="fix-upload-title" hidden>
+        <h1 id="fix-upload-title">UPLOADING fixY2K.exe</h1>
+        <div id="fix-upload-progress-track" role="progressbar" aria-label="Upload progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="fix-upload-progress-fill"></div>
+        </div>
+        <p id="fix-upload-percent">0%</p>
+        <p>PATCHING DATE SYSTEM...</p>
+      </section>
       <pre id="script-display" aria-live="polite"></pre>
       <pre id="terminal-output" role="log" aria-live="polite"></pre>
       <section id="game-master-controls" aria-label="Game master controls" hidden>
@@ -43,6 +51,7 @@
           <span class="admin-row-label">DISPLAY</span>
           <div class="admin-row-buttons">
             <button id="fullscreen-toggle" type="button">ENTER FULLSCREEN</button>
+            <span id="wake-lock-status" role="status" aria-live="polite"></span>
           </div>
         </div>
         <div class="admin-control-row" aria-label="Light connection controls">

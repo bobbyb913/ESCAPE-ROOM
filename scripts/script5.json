@@ -1,0 +1,17 @@
+{
+  "audio": "script5.wav",
+  "cues": [
+    {
+      "atMs": 0,
+      "text": "Yes! Congratulations, you saved the world. \n\n"
+    },
+    {
+      "atMs": 3731,
+      "text": "Go back to the party and enjoy yourselves.\n\n"
+    },
+    {
+      "atMs": 6236,
+      "text": "Though the new millenium may never know just how close they came to catastrophe- we will, and I will always be so indebted to the actions you took here today.\n\n\n\n\n\n\n\n"
+    }
+  ]
+}

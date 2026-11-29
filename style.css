@@ -44,6 +44,48 @@ body.tv-off {
   pointer-events: none;
 }
 
+#game-console.fix-uploading main > :not(#fix-upload-screen),
+#game-console.fix-uploading #terminal-form {
+  display: none;
+}
+
+#fix-upload-screen[hidden] {
+  display: none;
+}
+
+#fix-upload-screen {
+  width: min(640px, 100%);
+  margin: auto;
+  padding: 24px;
+  text-align: center;
+  text-shadow: 0 0 8px currentColor;
+}
+
+#fix-upload-title {
+  margin: 0 0 24px;
+  font-size: clamp(1.25rem, 4vw, 2rem);
+}
+
+#fix-upload-progress-track {
+  height: 28px;
+  padding: 3px;
+  border: 1px solid currentColor;
+  box-shadow: 0 0 10px rgba(51, 255, 51, 0.4);
+}
+
+#fix-upload-progress-fill {
+  width: 0;
+  height: 100%;
+  background: currentColor;
+  box-shadow: 0 0 12px currentColor;
+  transition: width 80ms linear;
+}
+
+#fix-upload-percent {
+  margin: 12px 0;
+  font-variant-numeric: tabular-nums;
+}
+
 @keyframes tvPowerOff {
   0% { filter: brightness(1); transform: scale(1, 1); opacity: 1; }
   14% { filter: brightness(4); }

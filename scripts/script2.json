@@ -1,0 +1,21 @@
+{
+  "audio": "script2.wav",
+  "cues": [
+    {
+      "atMs": 0,
+      "text": "Great job!\n\n"
+    },
+    {
+      "atMs": 1478,
+      "text": "Now you have to restore the server connections with the missing cables.\n\n"
+    },
+    {
+      "atMs": 6111,
+      "text": "You should be able to find the proper configuration on page 6.\n\n"
+    },
+    {
+      "atMs": 11370,
+      "text": "The proper configuration should help reveal the last five-character admin password hidden somewhere within this room."
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "audio": "script3.wav",
+  "cues": [
+    {
+      "atMs": 0,
+      "text": "Great job! You cracked it.\n\n"
+    },{
+      "atMs":2620,
+      "text":"The password is: tina\n\n"
+    },{
+      "atMs":5159,
+      "text":"Somewhere in her disorganized computer is the password for a disk I saw her lock away.\n\n"
+    },{
+      "atMs":11094,
+      "text":"Best of luck to you. Time is running out, but I'm sure you can make it."
+    }
+  ]
+}

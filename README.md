@@ -18,27 +18,26 @@ The header clock begins when Script 1 audio finishes and counts up to midnight. 
 
 When five minutes remain, connected lights switch to `flashing_red`.
 
-When the timer expires, the game enters the lost state, displays `scripts\script4.txt`, plays `scripts\script4.wav`, and sets connected lights to solid red. The `scripts\script4.wav` file is a silent placeholder; replace it with the loss audio. Full reset returns to the start screen and resets the timer.
+When the timer expires, the game enters the lost state, displays `scripts\script4.json`, plays `scripts\script4.wav`, and sets connected lights to solid red. The `scripts\script4.wav` file is a silent placeholder; replace it with the loss audio. Full reset returns to the start screen and resets the timer.
 
 After Script 4 audio finishes, the configured power-down sound plays during the console's CRT-style animation to black. The timeout sound continues independently. Click anywhere to restore the final screen.
 
-The win state is available through `window.atlasWinGame()`. Calling it stops the timer without triggering a loss, changes the clock display to `00:00:00`, displays and plays Script 5, plays the configured win sound, and sets connected lights to `celebration`. Script 5 displays the elapsed game time. Completed times are saved in browser `localStorage` under `atlasWinHistory` and exposed at runtime as `window.atlasWinHistory`; a full reset does not clear this history. To test it, enter the game master menu and click **SIMULATE WIN** or type `WIN TEST`. Connect a puzzle's success condition to `window.atlasWinGame()` when that condition is ready. Script 5 and its WAV file are editable in `scripts\script5.txt` and `scripts\script5.wav`.
+The win state is available through `window.atlasWinGame()`. Calling it stops the timer immediately without triggering a loss, displays a three-second `UPLOADING fixY2K.exe` progress screen, then displays and plays Script 5 and the configured win sound, and sets connected lights to `celebration`. Script 5 displays the elapsed game time. Completed times are saved in browser `localStorage` under `atlasWinHistory` and exposed at runtime as `window.atlasWinHistory`; a full reset does not clear this history. To test it, enter the game master menu and click **SIMULATE WIN** or type `WIN TEST`. Connect a puzzle's success condition to `window.atlasWinGame()` when that condition is ready. Script 5 and its WAV file are editable in `scripts\script5.json` and `scripts\script5.wav`.
 
 ## Scripts
 
 Edit these files to change what appears on screen:
 
-- `scripts\script1.txt` appears when the console opens.
+- `scripts\script1.json` appears when the console opens.
 - `scripts\script1.wav` plays when Script 1 is displayed.
-- Enter `OOPS` to display `scripts\script2.txt`.
+- Enter `OOPS` to display `scripts\script2.json`.
 - `scripts\script2.wav` plays when Script 2 is displayed.
-- Enter `NSYNC` to display `scripts\script3.txt` and set connected lights to flashing red.
+- Enter `NSYNC` to display `scripts\script3.json` and set connected lights to flashing red.
 - `scripts\script3.wav` plays when Script 3 is displayed.
-- When time expires, `scripts\script4.txt` and `scripts\script4.wav` are used for the lost state.
-- On a win, `scripts\script5.txt` and `scripts\script5.wav` are used for the win screen.
+- When time expires, `scripts\script4.json` and `scripts\script4.wav` are used for the lost state.
+- On a win, `scripts\script5.json` and `scripts\script5.wav` are used for the win screen.
 
-The script files are plain text. Their contents are displayed as-is, including line breaks.
-Script text is revealed with a typewriter effect; other interface text appears normally.
+Each script JSON contains its audio filename and text cues. Set each cue's `atMs` value to the time in the audio when that segment should begin appearing; cue text is typed at the existing character interval. Keep cue times in increasing order and include `\n` escapes in `text` to preserve line breaks.
 The WAV files are silent placeholders; replace them with recordings to add script audio. Browsers may wait for the first user interaction before allowing audio playback.
 
 Store additional short audio clips in `sound-effects\`.
@@ -116,6 +115,8 @@ Players type `HELP` to list the current stage's categories, then type a category
 The game master password is set in `gameMaster.password` in `config.json` (currently `britney`). Enter it in the terminal to open the debug menu. Controls are grouped into display, lights, light-state tests, game-flow, and session rows. Click **RETURN TO GAME** to close the menu without changing settings, or **FULL RESET** to return to the start screen and clear saved hint history for a new game. Full reset preserves the fullscreen and lights enabled/disabled settings.
 
 Use the **SKIP TO 23:59:55** admin control, or enter `SKIP TO 23:59:55` in the debug menu, to set the clock five seconds before timeout for testing.
+
+Entering fullscreen requests a screen wake lock to keep the display awake. The lock is released when fullscreen ends and requested again if the page becomes visible while fullscreen is active. This requires browser support and a secure context (HTTPS or localhost); the display controls show when the browser cannot keep it awake.
 
 This is a local game-control feature, not secure authentication: the browser must download the configuration file, so anyone with access to the page can inspect the password. Do not reuse a sensitive password or expose this setup as a protected online admin tool.
 

@@ -7,11 +7,16 @@
   const beginCommunicationButton = document.getElementById('begin-communication');
   const countdownDisplay = document.getElementById('countdown');
   const input = document.getElementById('terminal-input');
+  const fixUploadScreen = document.getElementById('fix-upload-screen');
+  const fixUploadProgressFill = document.getElementById('fix-upload-progress-fill');
+  const fixUploadProgressTrack = document.getElementById('fix-upload-progress-track');
+  const fixUploadPercent = document.getElementById('fix-upload-percent');
   const scriptDisplay = document.getElementById('script-display');
   const output = document.getElementById('terminal-output');
   const status = document.getElementById('terminal-status');
   const gameMasterControls = document.getElementById('game-master-controls');
   const fullscreenToggleButton = document.getElementById('fullscreen-toggle');
+  const wakeLockStatus = document.getElementById('wake-lock-status');
   const lightsToggleButton = document.getElementById('lights-toggle');
   const bleConnectButton = document.getElementById('ble-connect');
   const towerBleConnectButton = document.getElementById('tower-ble-connect');
@@ -25,9 +30,17 @@
   const historyKey = 'atlasHintHistory';
   const winHistoryKey = 'atlasWinHistory';
   const lightsEnabledKey = 'atlasLightsEnabled';
+  const winUploadDurationMs = 3000;
   let currentScript = 1;
   const pendingAudioFiles = new Set();
+  const activeAudioElements = new Map();
+  let audioResetGeneration = 0;
   let activeScriptAudio = null;
+  let activeScriptAudioEndedAt = null;
+  let winUploadFrame = null;
+  let winUploadResolve = null;
+  let screenWakeLock = null;
+  let screenWakeLockRequest = null;
   let scriptTypingInterval = null;
   let desiredLightState = 'flashing_red';
   let lightCharacteristic = null;
@@ -275,7 +288,68 @@
 
   document.addEventListener('fullscreenchange', () => {
     updateGameMasterControls();
+    updateScreenWakeLock();
   });
+
+  document.addEventListener('visibilitychange', updateScreenWakeLock);
+
+  async function updateScreenWakeLock() {
+    const shouldKeepScreenAwake = Boolean(document.fullscreenElement) &&
+      document.visibilityState === 'visible';
+
+    if (!shouldKeepScreenAwake) {
+      const wakeLock = screenWakeLock;
+      screenWakeLock = null;
+      if (wakeLock) {
+        try {
+          await wakeLock.release();
+        } catch (error) {
+          console.error('Could not release the screen wake lock:', error);
+          wakeLockStatus.textContent = 'Could not release the screen wake lock.';
+          return;
+        }
+      }
+      if (!document.fullscreenElement) wakeLockStatus.textContent = '';
+      return;
+    }
+
+    if (!('wakeLock' in navigator)) {
+      wakeLockStatus.textContent = 'Keep-awake is not supported by this browser.';
+      return;
+    }
+
+    if (screenWakeLock || screenWakeLockRequest) return;
+
+    wakeLockStatus.textContent = 'Keeping display awake...';
+    let request = null;
+    let retryAfterVisibilityChange = false;
+
+    try {
+      request = navigator.wakeLock.request('screen');
+      screenWakeLockRequest = request;
+      const wakeLock = await request;
+      if (!document.fullscreenElement || document.visibilityState !== 'visible') {
+        await wakeLock.release();
+        retryAfterVisibilityChange = Boolean(document.fullscreenElement) &&
+          document.visibilityState === 'visible';
+        return;
+      }
+
+      screenWakeLock = wakeLock;
+      wakeLock.addEventListener('release', () => {
+        if (screenWakeLock === wakeLock) screenWakeLock = null;
+      }, { once: true });
+      wakeLockStatus.textContent = 'Display will stay awake while fullscreen.';
+    } catch (error) {
+      console.error('Could not keep the display awake:', error);
+      if (document.fullscreenElement && document.visibilityState === 'visible') {
+        wakeLockStatus.textContent = 'Could not keep the display awake. Check browser support or permissions.';
+      }
+    } finally {
+      if (screenWakeLockRequest === request) screenWakeLockRequest = null;
+      if (retryAfterVisibilityChange) updateScreenWakeLock();
+    }
+  }
 
   function handleLightDisconnect() {
     lightCharacteristic = null;
@@ -537,8 +611,9 @@
     });
 
   async function playEventSound(eventName) {
+    const resetGeneration = audioResetGeneration;
     await soundEffectsConfigPromise;
-    if (!soundEffects) return false;
+    if (resetGeneration !== audioResetGeneration || !soundEffects) return false;
 
     const file = eventName === 'incorrectPassword'
       ? soundEffects.incorrectPassword
@@ -552,9 +627,16 @@
     if (!file) return false;
 
     const audio = new Audio(`sound-effects/${file}`);
+    let wasStopped = false;
+    let resolvePlaybackFinished;
     const playbackFinished = new Promise((resolve) => {
+      resolvePlaybackFinished = resolve;
       audio.addEventListener('ended', () => resolve(true), { once: true });
       audio.addEventListener('error', () => resolve(false), { once: true });
+    });
+    trackAudioElement(audio, () => {
+      wasStopped = true;
+      resolvePlaybackFinished(true);
     });
 
     try {
@@ -569,7 +651,9 @@
       }
       return completed;
     } catch (error) {
+      if (wasStopped) return true;
       if (error.name === 'NotAllowedError') {
+        activeAudioElements.delete(audio);
         pendingAudioFiles.add(`sound-effects/${file}`);
         return false;
       }
@@ -580,11 +664,33 @@
     }
   }
 
+  function trackAudioElement(audio, onStop = () => {}) {
+    activeAudioElements.set(audio, onStop);
+    const forgetAudio = () => activeAudioElements.delete(audio);
+    audio.addEventListener('ended', forgetAudio, { once: true });
+    audio.addEventListener('error', forgetAudio, { once: true });
+  }
+
+  function stopAllAudio() {
+    audioResetGeneration += 1;
+    pendingAudioFiles.clear();
+    for (const [audio, onStop] of activeAudioElements) {
+      onStop();
+      audio.pause();
+      audio.currentTime = 0;
+    }
+    activeAudioElements.clear();
+    activeScriptAudio = null;
+    activeScriptAudioEndedAt = null;
+  }
+
   async function showPasswordCorrectScreen(nextScript) {
+    const resetGeneration = audioResetGeneration;
     scriptDisplay.textContent = 'PASSWORD CORRECT';
     output.textContent = '';
     status.textContent = '';
     await playEventSound('correctPassword');
+    if (resetGeneration !== audioResetGeneration) return;
     await showScript(nextScript);
   }
 
@@ -643,15 +749,40 @@
     }
   }
 
-  function typeScriptText(text) {
+  function getScriptElapsedMs(fallbackStartedAt) {
+    if (!activeScriptAudio) return performance.now() - fallbackStartedAt;
+    if (activeScriptAudio.ended && activeScriptAudioEndedAt !== null) {
+      return activeScriptAudio.currentTime * 1000 + performance.now() - activeScriptAudioEndedAt;
+    }
+    return activeScriptAudio.currentTime * 1000;
+  }
+
+  function typeScriptCues(cues) {
     stopScriptTyping();
     scriptDisplay.textContent = '';
-    const characters = Array.from(text);
+    const characters = [];
+    const cueEndPositions = [];
+    for (const cue of cues) {
+      characters.push(...Array.from(cue.text));
+      cueEndPositions.push(characters.length);
+    }
+
     let position = 0;
+    let nextCue = 0;
+    let availableCharacters = 0;
+    const fallbackStartedAt = performance.now();
     scriptTypingInterval = window.setInterval(() => {
-      scriptDisplay.textContent += characters[position];
-      position += 1;
-      if (position >= characters.length) stopScriptTyping();
+      const elapsedMs = getScriptElapsedMs(fallbackStartedAt);
+      while (nextCue < cues.length && cues[nextCue].atMs <= elapsedMs) {
+        availableCharacters = cueEndPositions[nextCue];
+        nextCue += 1;
+      }
+
+      if (position < availableCharacters) {
+        scriptDisplay.textContent += characters[position];
+        position += 1;
+      }
+      if (position >= characters.length && nextCue >= cues.length) stopScriptTyping();
     }, 20);
   }
 
@@ -684,6 +815,48 @@
     tvOff = false;
     gameConsole.classList.remove('tv-powering-off');
     document.body.classList.remove('tv-off');
+  }
+
+  function showWinUploadScreen() {
+    fixUploadScreen.hidden = false;
+    gameConsole.classList.add('fix-uploading');
+    fixUploadProgressFill.style.width = '0%';
+    fixUploadProgressTrack.setAttribute('aria-valuenow', '0');
+    fixUploadPercent.textContent = '0%';
+    const startedAt = performance.now();
+
+    return new Promise((resolve) => {
+      winUploadResolve = resolve;
+      const updateProgress = () => {
+        if (winUploadResolve !== resolve) return;
+        const progress = Math.min((performance.now() - startedAt) / winUploadDurationMs, 1);
+        const percent = Math.floor(progress * 100);
+        fixUploadProgressFill.style.width = `${percent}%`;
+        fixUploadProgressTrack.setAttribute('aria-valuenow', String(percent));
+        fixUploadPercent.textContent = `${percent}%`;
+
+        if (progress === 1) {
+          winUploadFrame = null;
+          winUploadResolve = null;
+          resolve(true);
+          return;
+        }
+        winUploadFrame = window.requestAnimationFrame(updateProgress);
+      };
+      winUploadFrame = window.requestAnimationFrame(updateProgress);
+    });
+  }
+
+  function cancelWinUpload() {
+    if (winUploadFrame !== null) {
+      window.cancelAnimationFrame(winUploadFrame);
+      winUploadFrame = null;
+    }
+    const resolve = winUploadResolve;
+    winUploadResolve = null;
+    if (resolve) resolve(false);
+    fixUploadScreen.hidden = true;
+    gameConsole.classList.remove('fix-uploading');
   }
 
   document.addEventListener('click', restoreFinalScreen);
@@ -734,6 +907,11 @@
       activeScriptAudio = null;
     }
 
+    const uploadCompleted = await showWinUploadScreen();
+    if (!uploadCompleted || !wonState) return;
+    fixUploadScreen.hidden = true;
+    gameConsole.classList.remove('fix-uploading');
+
     const scriptLoaded = await showScript(5);
     if (scriptLoaded) playEventSound('win');
   }
@@ -741,6 +919,8 @@
   window.atlasWinGame = enterWinState;
 
   async function resetGame() {
+    cancelWinUpload();
+    stopAllAudio();
     if (greenFlashTimeout !== null) {
       window.clearTimeout(greenFlashTimeout);
       greenFlashTimeout = null;
@@ -754,12 +934,6 @@
     document.body.classList.remove('tv-off');
     currentScript = 1;
     stopScriptTyping();
-    pendingAudioFiles.clear();
-    if (activeScriptAudio) {
-      activeScriptAudio.pause();
-      activeScriptAudio.currentTime = 0;
-      activeScriptAudio = null;
-    }
     resetCountdown();
     setLightState('flashing_red');
     hintHistory = [];
@@ -851,13 +1025,18 @@
     return true;
   }
 
-  function playScriptAudio(number) {
-    const file = `scripts/script${number}.wav`;
+  function playScriptAudio(number, file = `scripts/script${number}.wav`) {
     const audio = new Audio(file);
+    let wasStopped = false;
+    trackAudioElement(audio, () => {
+      wasStopped = true;
+    });
     activeScriptAudio = audio;
+    activeScriptAudioEndedAt = null;
     audio.preload = 'auto';
 
     const onFinished = () => {
+      if (activeScriptAudio === audio) activeScriptAudioEndedAt = performance.now();
       if (number === 1) {
         setLightState('idle');
         startCountdown();
@@ -867,16 +1046,28 @@
       }
     };
     audio.addEventListener('ended', onFinished, { once: true });
-    audio.addEventListener('error', onFinished, { once: true });
+    audio.addEventListener('error', () => {
+      if (activeScriptAudio === audio) {
+        activeScriptAudio = null;
+        activeScriptAudioEndedAt = null;
+      }
+      onFinished();
+    }, { once: true });
 
     audio.play().then(() => {
       if (number === 1) setLightState('flashing_red');
     }).catch((error) => {
+      if (wasStopped) return;
       if (error.name === 'NotAllowedError') {
+        activeAudioElements.delete(audio);
         pendingAudioFiles.add(file);
         return;
       }
 
+      if (activeScriptAudio === audio) {
+        activeScriptAudio = null;
+        activeScriptAudioEndedAt = null;
+      }
       onFinished();
       console.error(`Could not play ${file}:`, error);
       status.textContent = `Unable to play ${file}. Check the audio file.`;
@@ -891,9 +1082,18 @@
       const audio = new Audio(file);
       const isFirstScript = file === 'scripts/script1.wav';
       const isFourthScript = file === 'scripts/script4.wav';
-      if (isFirstScript || isFourthScript) activeScriptAudio = audio;
+      const isScriptAudio = file.startsWith('scripts/');
+      let wasStopped = false;
+      trackAudioElement(audio, () => {
+        wasStopped = true;
+      });
+      if (isScriptAudio) {
+        activeScriptAudio = audio;
+        activeScriptAudioEndedAt = null;
+      }
 
       const onFinished = () => {
+        if (activeScriptAudio === audio) activeScriptAudioEndedAt = performance.now();
         if (isFirstScript) {
           setLightState('idle');
           startCountdown();
@@ -902,18 +1102,28 @@
           startTvPowerOff();
         }
       };
-      if (isFirstScript || isFourthScript) {
-        audio.addEventListener('ended', onFinished, { once: true });
-        audio.addEventListener('error', onFinished, { once: true });
-      }
+      audio.addEventListener('ended', onFinished, { once: true });
+      audio.addEventListener('error', () => {
+        if (activeScriptAudio === audio) {
+          activeScriptAudio = null;
+          activeScriptAudioEndedAt = null;
+        }
+        onFinished();
+      }, { once: true });
 
       if (isFirstScript) setLightState('flashing_red');
       audio.play().catch((error) => {
+        if (wasStopped) return;
         if (error.name === 'NotAllowedError') {
+          activeAudioElements.delete(audio);
           pendingAudioFiles.add(file);
           return;
         }
 
+        if (activeScriptAudio === audio) {
+          activeScriptAudio = null;
+          activeScriptAudioEndedAt = null;
+        }
         onFinished();
         console.error(`Could not play ${file}:`, error);
         status.textContent = `Unable to play ${file}. Check the audio file.`;
@@ -921,8 +1131,9 @@
     }
   }
 
-  async function showScript(number) {
-    const file = `scripts/script${number}.txt`;
+  async function showScript(number, startAudio = true) {
+    const file = `scripts/script${number}.json`;
+    const resetGeneration = audioResetGeneration;
     stopScriptTyping();
 
     try {
@@ -931,21 +1142,39 @@
         throw new Error(`Could not load ${file}: HTTP ${response.status}`);
       }
 
-      const script = await response.text();
-      const displayScript = number === 5 && winElapsedSeconds !== null
-        ? `${script.trimEnd()}\n\nTOTAL TIME: ${formatDuration(winElapsedSeconds)}`
-        : script;
-      typeScriptText(displayScript);
+      const script = await response.json();
+      if (resetGeneration !== audioResetGeneration) return false;
+      if (!script || !Array.isArray(script.cues) || !script.cues.length ||
+          typeof script.audio !== 'string' || !script.audio.trim()) {
+        throw new Error(`Invalid script data in ${file}.`);
+      }
+
+      let previousCueTime = -1;
+      for (const cue of script.cues) {
+        if (!cue || !Number.isInteger(cue.atMs) || cue.atMs < 0 || cue.atMs <= previousCueTime ||
+            typeof cue.text !== 'string' || !cue.text.length) {
+          throw new Error(`Invalid cue data in ${file}.`);
+        }
+        previousCueTime = cue.atMs;
+      }
+
+      const cues = script.cues.map((cue) => ({ atMs: cue.atMs, text: cue.text }));
+      if (number === 5 && winElapsedSeconds !== null) {
+        const lastCue = cues[cues.length - 1];
+        lastCue.text = `${lastCue.text.trimEnd()}\n\nTOTAL TIME: ${formatDuration(winElapsedSeconds)}`;
+      }
+      if (startAudio) playScriptAudio(number, `scripts/${script.audio}`);
+      typeScriptCues(cues);
       output.textContent = '';
       currentScript = number;
       status.textContent = '';
       if (number === 2) setLightState('idle');
       if (number === 3) setLightState('flashing_red');
-      playScriptAudio(number);
       return true;
     } catch (error) {
+      if (resetGeneration !== audioResetGeneration) return false;
       console.error(error);
-      status.textContent = `Unable to load ${file}. Check the file and reload.`;
+      status.textContent = `Unable to load ${file}. Check the file and its cue data.`;
       return false;
     }
   }
@@ -958,7 +1187,9 @@
     startScreen.hidden = true;
     document.body.classList.remove('start-active');
     gameConsole.hidden = false;
-    await showScript(currentScript);
+    const scriptNumber = currentScript;
+    playScriptAudio(scriptNumber);
+    await showScript(scriptNumber, false);
     input.focus();
   });
 

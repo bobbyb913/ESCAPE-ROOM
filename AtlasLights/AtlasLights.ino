@@ -6,7 +6,7 @@ static constexpr char kServiceUuid[] = "8d53dc1d-1db7-4cd3-868b-8a527460aa84";
 static constexpr char kStateCharacteristicUuid[] = "da7b53c1-5b63-4d58-ae7e-8904b215e68c";
 static constexpr char kWinCharacteristicUuid[] = "c7858c1a-6c8b-4a43-9a9d-b9a420e94801";
 static constexpr uint8_t kLedDataPin = 13;
-static constexpr uint16_t kLedCount = 100;
+static constexpr uint16_t kLedCount = 300;
 static constexpr uint8_t kLedBrightness = 150;
 static constexpr uint8_t kWinButtonPin = 27;
 static constexpr uint32_t kButtonDebounceMs = 40;
@@ -83,19 +83,31 @@ class ServerCallbacks final : public NimBLEServerCallbacks {
 void applyLightState(LightState state) {
   switch (state) {
     case LightState::Idle:
-      FastLED.clear();
+      FastLED.setBrightness(kLedBrightness - 50);
+      for (int i = 0; i < kLedCount; i += 1) {
+        if (i % 2 == 0) {
+          leds[i] = CRGB::White;
+        } else {
+          leds[i] = CRGB::Black;
+        }
+      }
+      FastLED.show();
       break;
     case LightState::FlashingRed:
+
       fill_solid(leds, kLedCount, CRGB::Red);
       break;
     case LightState::GreenFlash:
+
       fill_solid(leds, kLedCount, CRGB::Green);
       break;
     case LightState::SolidRed:
+      FastLED.setBrightness(kLedBrightness);
       fill_solid(leds, kLedCount, CRGB::Red);
       break;
     case LightState::Celebration:
       celebrationHue = 0;
+      FastLED.setBrightness(kLedBrightness);
       fill_rainbow(leds, kLedCount, celebrationHue, 7);
       break;
   }
@@ -124,26 +136,21 @@ void applyLightState(LightState state) {
 
 void updateLightPattern() {
   const uint32_t now = millis();
-  if (activeState == LightState::FlashingRed &&
-      now - lastPatternUpdateMs >= kRedPulseFrameIntervalMs) {
+  if (activeState == LightState::FlashingRed && now - lastPatternUpdateMs >= kRedPulseFrameIntervalMs) {
     const uint8_t phase = static_cast<uint8_t>(
-      (now % kRedPulsePeriodMs) * 256UL / kRedPulsePeriodMs
-    );
+      (now % kRedPulsePeriodMs) * 256UL / kRedPulsePeriodMs);
     const uint8_t redLevel = sin8(phase);
     fill_solid(leds, kLedCount, CRGB(redLevel, 0, 0));
     FastLED.show();
     lastPatternUpdateMs = now;
-  } else if (activeState == LightState::GreenFlash &&
-             now - lastPatternUpdateMs >= kGreenPulseFrameIntervalMs) {
+  } else if (activeState == LightState::GreenFlash && now - lastPatternUpdateMs >= kGreenPulseFrameIntervalMs) {
     const uint8_t phase = static_cast<uint8_t>(
-      (now % kGreenPulsePeriodMs) * 256UL / kGreenPulsePeriodMs
-    );
+      (now % kGreenPulsePeriodMs) * 256UL / kGreenPulsePeriodMs);
     const uint8_t greenLevel = static_cast<uint8_t>(sin8(phase) * 110UL / 255UL);
     fill_solid(leds, kLedCount, CRGB(0, greenLevel, 0));
     FastLED.show();
     lastPatternUpdateMs = now;
-  } else if (activeState == LightState::Celebration &&
-             now - lastPatternUpdateMs >= kCelebrationFrameIntervalMs) {
+  } else if (activeState == LightState::Celebration && now - lastPatternUpdateMs >= kCelebrationFrameIntervalMs) {
     celebrationHue += 2;
     fill_rainbow(leds, kLedCount, celebrationHue, 7);
     FastLED.show();
@@ -165,15 +172,13 @@ void setup() {
   NimBLEService* service = server->createService(kServiceUuid);
   NimBLECharacteristic* stateCharacteristic = service->createCharacteristic(
     kStateCharacteristicUuid,
-    NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR
-  );
+    NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR);
   stateCharacteristic->setCallbacks(new LightStateCallbacks());
   stateCharacteristic->setValue("idle");
 
   winCharacteristic = service->createCharacteristic(
     kWinCharacteristicUuid,
-    NIMBLE_PROPERTY::NOTIFY
-  );
+    NIMBLE_PROPERTY::NOTIFY);
   winCharacteristic->setValue("");
 
   service->start();
@@ -195,8 +200,7 @@ void loop() {
     lastButtonChangeMs = millis();
   }
 
-  if (buttonReading != stableButtonState &&
-      millis() - lastButtonChangeMs >= kButtonDebounceMs) {
+  if (buttonReading != stableButtonState && millis() - lastButtonChangeMs >= kButtonDebounceMs) {
     stableButtonState = buttonReading;
     if (stableButtonState == LOW) {
       winCharacteristic->setValue("win");

@@ -1,0 +1,32 @@
+{
+  "audio": "script1.wav",
+  "cues": [{
+      "atMs": 0,
+      "text": "WARNING! WARNING! WARNING! WARNING! WARNING! WARNING! WARNING! WARNING! WARNING! WARNING! WARNING! WARNING! WARNING! WARNING! WARNING! WARNING! WARNING! WARNING!\n\n"
+    },
+    {
+      "atMs": 5537,
+      "text": "Welcome in! We -meaning you- are soooooo fucked.\n\n"
+    },
+    {
+      "atMs": 11286,
+      "text": "I don't know why you wandered into this office at the IBM New Year's Eve party. But, you have, and we'll just have to just deal with that.\n\n"
+    },
+    {
+      "atMs": 20302,
+      "text": "It's 11:30 PM, and nobody has noticed a \"small\" bug that when it turns over to the new millenium all of our datekeeping systems will no longer work, throwing our world into chaos.\n\n"
+    },
+    {
+      "atMs": 33417,
+      "text": "An employee, SJ, left a solution before leaving for vacation. \n\n"
+    },
+    {
+      "atMs": 36071,
+      "text": "What I need you to do is decrypt SJ's device password. We need two admin passwords total. The first one is four characters. \n\n"
+    },
+    {
+      "atMs": 46214,
+      "text": "Match today's and tomorrow's dates on the system date consoles. That should give us the first administrative password."
+    }
+  ]
+}
