@@ -904,7 +904,6 @@
     countdownStartedAt = null;
     countdownDisplay.textContent = '00:00:00';
     pendingAudioFiles.clear();
-    setLightState('celebration');
     const winRecord = {
       elapsedSeconds: winElapsedSeconds,
       completedAt: new Date().toISOString()
@@ -926,6 +925,8 @@
     if (!uploadCompleted || !wonState) return;
     fixUploadScreen.hidden = true;
     gameConsole.classList.remove('fix-uploading');
+    if (!wonState) return;
+    setLightState('celebration');
 
     const scriptLoaded = await showScript(5);
     if (scriptLoaded) playEventSound('win');
