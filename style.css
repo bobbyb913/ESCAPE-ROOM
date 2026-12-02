@@ -143,6 +143,24 @@ body.tv-off {
   box-shadow: 0 0 36px rgba(51, 255, 51, 0.32), inset 0 0 32px rgba(51, 255, 51, 0.12);
 }
 
+#debug-menu-hotspot {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: 0;
+  width: clamp(56px, 8vmin, 88px);
+  height: clamp(56px, 8vmin, 88px);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: default;
+}
+
+#debug-menu-hotspot:focus-visible {
+  outline: 2px solid #33ff33;
+  outline-offset: -6px;
+}
+
 .start-alerts {
   position: absolute;
   z-index: 0;
@@ -306,14 +324,18 @@ main {
 
 #terminal-form {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  min-height: 96px;
+  gap: 12px;
   border-top: 1px solid currentColor;
-  padding-top: 12px;
+  padding: 20px 16px;
+  font-size: clamp(18px, 2vw, 24px);
 }
 
 #terminal-input {
   flex: 1;
   min-width: 0;
+  min-height: 56px;
   border: 0;
   outline: 0;
   background: transparent;
@@ -325,6 +347,22 @@ main {
 #terminal-input::placeholder {
   color: currentColor;
   opacity: 0.35;
+  animation: terminalPlaceholderBlink 2.4s ease-in-out infinite;
+}
+
+@keyframes terminalPlaceholderBlink {
+  0%, 100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #terminal-input::placeholder {
+    animation: none;
+  }
 }
 
 @media (max-width: 600px) {

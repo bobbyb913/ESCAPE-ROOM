@@ -5,6 +5,7 @@
   const gameConsole = document.getElementById('game-console');
   const startScreen = document.getElementById('start-screen');
   const beginCommunicationButton = document.getElementById('begin-communication');
+  const debugMenuHotspot = document.getElementById('debug-menu-hotspot');
   const countdownDisplay = document.getElementById('countdown');
   const input = document.getElementById('terminal-input');
   const fixUploadScreen = document.getElementById('fix-upload-screen');
@@ -21,6 +22,7 @@
   const towerBleConnectButton = document.getElementById('tower-ble-connect');
   const skipToTimeoutButton = document.getElementById('skip-to-timeout');
   const simulateWinButton = document.getElementById('simulate-win');
+  const skipAudioButton = document.getElementById('skip-audio');
   const fullResetButton = document.getElementById('full-reset');
   const quitDebugMenuButton = document.getElementById('quit-debug-menu');
   const bleStatus = document.getElementById('ble-status');
@@ -470,6 +472,10 @@
 
   skipToTimeoutButton.addEventListener('click', skipToTimeout);
   simulateWinButton.addEventListener('click', enterWinState);
+  skipAudioButton.addEventListener('click', () => {
+    stopAllAudio();
+    status.textContent = 'Audio stopped.';
+  });
   fullResetButton.addEventListener('click', resetGame);
   quitDebugMenuButton.addEventListener('click', quitDebugMenu);
 
@@ -1214,6 +1220,14 @@
     input.focus();
   });
 
+  debugMenuHotspot.addEventListener('click', async () => {
+    startScreen.hidden = true;
+    document.body.classList.remove('start-active');
+    gameConsole.hidden = false;
+    await openDebugMenu();
+    input.focus();
+  });
+
   input.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') {
       event.preventDefault();
@@ -1241,12 +1255,15 @@
         await skipToTimeout();
       } else if (password === 'WIN TEST') {
         await enterWinState();
+      } else if (password === 'SKIP AUDIO') {
+        stopAllAudio();
+        appendOutput('Audio stopped.');
       } else if (password === 'FULL RESET') {
         await resetGame();
       } else if (password === 'QUIT') {
         quitDebugMenu();
       } else {
-        appendOutput('Choose LIGHTS ON, LIGHTS OFF, SKIP TO 23:59:55, WIN TEST, FULL RESET, or QUIT.');
+        appendOutput('Choose LIGHTS ON, LIGHTS OFF, SKIP TO 23:59:55, WIN TEST, SKIP AUDIO, FULL RESET, or QUIT.');
       }
       return;
     }
