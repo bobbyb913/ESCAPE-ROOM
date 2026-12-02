@@ -1036,7 +1036,7 @@
 
     const hintNumber = requestedCount + 1;
     const hintText = category.hints[requestedCount];
-    appendOutput(`${category.name} - Hint ${hintNumber}: ${hintText}`);
+    appendOutput(`${category.name} - Hint ${hintNumber} of ${category.hints.length}: ${hintText}`);
     recordHint(category, hintNumber, hintText);
     return true;
   }
@@ -1271,13 +1271,11 @@
       input.disabled = true;
       const foundTopic = await showCategoryHint(password);
       if (!foundTopic) {
+        appendOutput('Input not recognized. Type HELP to see available topics.');
         await playEventSound('incorrectPassword');
       }
       input.disabled = false;
       input.focus();
-      if (!foundTopic) {
-        status.textContent = 'Input not recognized. Type HELP to see available topics.';
-      }
     }
   });
 
